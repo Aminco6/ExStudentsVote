@@ -14,23 +14,72 @@ async function api(action, payload = {}) {
   return res.json();
 }
 
-// -------- Login --------
-$('#login-form').addEventListener('submit', async e => {
+// -------- PIN Generation --------
+$('#get-pin-form').addEventListener('submit', async e => {
   e.preventDefault();
-  const btn = $('#login-btn');
-  const err = $('#login-error');
+  const btn = $('#get-pin-btn');
+  const err = $('#get-pin-error');
   err.textContent = '';
   let phone = String(new FormData(e.target).get('phone') || '').replace(/\D/g, '');
   if (phone.length === 10) phone = '0' + phone;
   if (!/^0\d{10}$/.test(phone)) { err.textContent = 'Enter a valid phone number.'; return; }
 
   btn.disabled = true;
+  btn.textContent = 'GENERATING…';
+  try {
+    const r = await api('requestPin', { phone });
+    if (!r.success) { err.textContent = r.message; return; }
+    $('#display-pin').textContent = r.pin;
+    show('screen-pin-display');
+  } catch (ex) {
+    err.textContent = 'Network error. Try again.';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'GENERATE PIN';
+  }
+});
+
+$('#copy-pin-btn').addEventListener('click', () => {
+  const pin = $('#display-pin').textContent;
+  navigator.clipboard.writeText(pin).then(() => {
+    const btn = $('#copy-pin-btn');
+    btn.textContent = 'COPIED ✓';
+    setTimeout(() => btn.textContent = 'COPY PIN', 2000);
+  });
+});
+
+// -------- Login (Phone + PIN) --------
+$('#login-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('#login-btn');
+  const err = $('#login-error');
+  err.textContent = '';
+  const formData = new FormData(e.target);
+  let phone = String(formData.get('phone') || '').replace(/\D/g, '');
+  const pin = String(formData.get('pin') || '').trim();
+
+  if (phone.length === 10) phone = '0' + phone;
+  if (!/^0\d{10}$/.test(phone)) { err.textContent = 'Enter a valid phone number.'; return; }
+  if (pin.length !== 6) { err.textContent = 'Enter your 6-digit PIN.'; return; }
+
+  btn.disabled = true;
   btn.textContent = 'VERIFYING…';
   try {
-    const r = await api('verifyVoter', { phone });
+    const r = await api('verifyVoter', { phone, pin });
     if (!r.success) { err.textContent = r.message; return; }
+    
     state.voter = { id: r.voter_id, name: r.name };
     $('#welcome-name').textContent = 'Welcome, ' + r.name;
+
+    if (!r.can_vote) {
+      // User already voted. Show success screen but with ALREADY VOTED text
+      $('#success-title').textContent = 'ALREADY VOTED';
+      $('#success-sub').textContent = 'You have already submitted your ballot.';
+      show('screen-success');
+      return;
+    }
+
+    // Fetch ballot if they can vote
     const b = await api('getBallot');
     if (!b.success) { err.textContent = b.message; return; }
     state.ballot = b.positions;
@@ -42,11 +91,11 @@ $('#login-form').addEventListener('submit', async e => {
     err.textContent = 'Network error. Try again.';
   } finally {
     btn.disabled = false;
-    btn.textContent = 'CONTINUE';
+    btn.textContent = 'LOGIN';
   }
 });
 
-// -------- Ballot render --------
+// -------- Ballot render (unchanged) --------
 function renderStep() {
   const pos = state.ballot[state.step];
   $('#progress').textContent = `STEP ${state.step + 1} OF ${state.ballot.length}`;
@@ -60,8 +109,7 @@ function renderStep() {
     card.dataset.id = n.id;
     card.innerHTML = `
       <div class="checkmark">✓</div>
-      <img src="${n.photo || placeholder(n.name)}" alt="${escapeHtml(n.name)}"
-           onerror="this.src='${placeholder(n.name)}'">
+      <img src="${n.photo || placeholder(n.name)}" alt="${escapeHtml(n.name)}" onerror="this.src='${placeholder(n.name)}'">
       <div class="card-body">
         <div class="card-name">${escapeHtml(n.name)}</div>
         <button class="select-btn" type="button">SELECT</button>
@@ -93,7 +141,7 @@ $('#continue-btn').addEventListener('click', () => {
   else { renderReview(); show('screen-review'); }
 });
 
-// -------- Review --------
+// -------- Review (unchanged) --------
 function renderReview() {
   const ul = $('#review-list');
   ul.innerHTML = '';
@@ -101,8 +149,7 @@ function renderReview() {
     const nid = state.picks[p.name];
     const n = p.nominees.find(x => x.id === nid) || { name: '—' };
     const li = document.createElement('li');
-    li.innerHTML = `<span class="rv-pos">${escapeHtml(p.name)}</span>
-                    <span class="rv-who">${escapeHtml(n.name)}</span>`;
+    li.innerHTML = `<span class="rv-pos">${escapeHtml(p.name)}</span><span class="rv-who">${escapeHtml(n.name)}</span>`;
     ul.appendChild(li);
   });
 }
@@ -112,7 +159,7 @@ $('#change-btn').addEventListener('click', () => {
   show('screen-ballot');
 });
 
-// -------- Submit --------
+// -------- Submit (unchanged) --------
 $('#submit-btn').addEventListener('click', () => { $('#confirm-modal').hidden = false; });
 $('#cancel-btn').addEventListener('click', () => { $('#confirm-modal').hidden = true; });
 $('#confirm-btn').addEventListener('click', doSubmit);
@@ -126,10 +173,7 @@ async function doSubmit() {
   btn.disabled = true;
   btn.textContent = 'Submitting…';
 
-  const votes = state.ballot.map(p => ({
-    position: p.name,
-    nominee_id: state.picks[p.name]
-  }));
+  const votes = state.ballot.map(p => ({ position: p.name, nominee_id: state.picks[p.name] }));
 
   try {
     const r = await api('submitVote', { voter_id: state.voter.id, votes });
@@ -162,8 +206,7 @@ function placeholder(name) {
   const initials = (name || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400">
     <rect width="100%" height="100%" fill="#1a3a6b"/>
-    <text x="50%" y="55%" font-size="140" fill="#f2b705" text-anchor="middle"
-      font-family="Arial" font-weight="bold">${initials}</text></svg>`;
+    <text x="50%" y="55%" font-size="140" fill="#f2b705" text-anchor="middle" font-family="Arial" font-weight="bold">${initials}</text></svg>`;
   return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
 }
 function escapeHtml(s) {

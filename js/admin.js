@@ -140,6 +140,7 @@
       const votedText = voted ? Array.from(voted).join(', ') : '—';
       return '<tr>' +
         '<td>' + esc(v.id) + '</td>' +
+        '<td>' + esc(v.pin || '—') + '</td>' +
         '<td>' + esc(v.name) + '</td>' +
         '<td>' + esc(v.phone) + '</td>' +
         '<td>' + (v.has_voted ? '✓ VOTED' : '○ NOT VOTED') + '</td>' +
@@ -226,7 +227,7 @@
 
   function downloadParticipationCsv() {
     const votedSet = new Set(state.data.votes.map(v => v.voter_id));
-    const rows = [['Voter ID', 'Full Name', 'Phone', 'Has Voted']];
+    const rows = [['Voter ID', 'Full Name', 'Phone', 'PIN', 'Has Voted']];
     state.data.voters.forEach(v => rows.push([
       v.id, v.name, v.phone, votedSet.has(v.id) ? 'VOTED' : 'NOT VOTED'
     ]));
