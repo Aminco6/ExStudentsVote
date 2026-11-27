@@ -9,7 +9,6 @@ const show = id => $$('.screen').forEach(x => x.classList.toggle('active', x.id 
 function getDeviceId() {
   let devId = localStorage.getItem('exa_device_id');
   if (!devId) {
-    // Generate a random unique ID for this specific device/browser
     devId = 'DEV-' + Math.random().toString(36).substring(2, 10) + '-' + Date.now();
     localStorage.setItem('exa_device_id', devId);
   }
@@ -17,7 +16,6 @@ function getDeviceId() {
 }
 
 async function api(action, payload = {}) {
-  // Automatically attach the device ID to every request
   payload.device_id = getDeviceId();
   const res = await fetch(API_URL, {
     method: 'POST',
@@ -41,11 +39,14 @@ $('#get-pin-form').addEventListener('submit', async e => {
   btn.textContent = 'GENERATING…';
   try {
     const r = await api('requestPin', { phone });
-    if (!r.success) { err.textContent = r.message; return; }
+    if (!r.success) { 
+       err.textContent = r.message || 'Server error: ' + r.error_code; 
+       return; 
+    }
     $('#display-pin').textContent = r.pin;
     show('screen-pin-display');
   } catch (ex) {
-    err.textContent = 'Network error. Try again.';
+    err.textContent = 'Network or Server Error: ' + ex.message;
   } finally {
     btn.disabled = false;
     btn.textContent = 'GENERATE PIN';
@@ -79,7 +80,7 @@ $('#login-form').addEventListener('submit', async e => {
   btn.textContent = 'VERIFYING…';
   try {
     const r = await api('verifyVoter', { phone, pin });
-    if (!r.success) { err.textContent = r.message; return; }
+    if (!r.success) { err.textContent = r.message || 'Server error'; return; }
     
     state.voter = { id: r.voter_id, name: r.name };
     $('#welcome-name').textContent = 'Welcome, ' + r.name;
