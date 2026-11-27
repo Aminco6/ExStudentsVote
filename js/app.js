@@ -5,7 +5,20 @@ const $  = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const show = id => $$('.screen').forEach(x => x.classList.toggle('active', x.id === id));
 
+// --- DEVICE FINGERPRINTING ---
+function getDeviceId() {
+  let devId = localStorage.getItem('exa_device_id');
+  if (!devId) {
+    // Generate a random unique ID for this specific device/browser
+    devId = 'DEV-' + Math.random().toString(36).substring(2, 10) + '-' + Date.now();
+    localStorage.setItem('exa_device_id', devId);
+  }
+  return devId;
+}
+
 async function api(action, payload = {}) {
+  // Automatically attach the device ID to every request
+  payload.device_id = getDeviceId();
   const res = await fetch(API_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -72,14 +85,12 @@ $('#login-form').addEventListener('submit', async e => {
     $('#welcome-name').textContent = 'Welcome, ' + r.name;
 
     if (!r.can_vote) {
-      // User already voted. Show success screen but with ALREADY VOTED text
       $('#success-title').textContent = 'ALREADY VOTED';
       $('#success-sub').textContent = 'You have already submitted your ballot.';
       show('screen-success');
       return;
     }
 
-    // Fetch ballot if they can vote
     const b = await api('getBallot');
     if (!b.success) { err.textContent = b.message; return; }
     state.ballot = b.positions;
@@ -95,7 +106,7 @@ $('#login-form').addEventListener('submit', async e => {
   }
 });
 
-// -------- Ballot render (unchanged) --------
+// -------- Ballot render --------
 function renderStep() {
   const pos = state.ballot[state.step];
   $('#progress').textContent = `STEP ${state.step + 1} OF ${state.ballot.length}`;
@@ -141,7 +152,7 @@ $('#continue-btn').addEventListener('click', () => {
   else { renderReview(); show('screen-review'); }
 });
 
-// -------- Review (unchanged) --------
+// -------- Review --------
 function renderReview() {
   const ul = $('#review-list');
   ul.innerHTML = '';
@@ -159,7 +170,7 @@ $('#change-btn').addEventListener('click', () => {
   show('screen-ballot');
 });
 
-// -------- Submit (unchanged) --------
+// -------- Submit --------
 $('#submit-btn').addEventListener('click', () => { $('#confirm-modal').hidden = false; });
 $('#cancel-btn').addEventListener('click', () => { $('#confirm-modal').hidden = true; });
 $('#confirm-btn').addEventListener('click', doSubmit);
