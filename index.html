@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ex-Students Election 2026</title>
-<link rel="stylesheet" href="./css/style.css?v=20">
+<link rel="stylesheet" href="./css/style.css?v=21">
 </head>
 <body>
 
@@ -19,22 +19,62 @@
   </div>
 </section>
 
-<!-- LOGIN -->
+<!-- GET PIN (ENTRANCE STAGE) -->
+<section id="screen-get-pin" class="screen">
+  <div class="form-card">
+    <h2>Get your Voting PIN</h2>
+    <p style="font-size: 14px; color: #666; margin-bottom: 20px; text-align: center;">Enter your registered phone number to generate a secure PIN.</p>
+    <form id="get-pin-form" autocomplete="off" novalidate>
+      <label class="field">
+        <span>Phone number</span>
+        <div class="input-group">
+          <span class="prefix">+234</span>
+          <input type="tel" name="phone" inputmode="numeric" pattern="[0-9]*" maxlength="11" required placeholder="8012345678">
+        </div>
+      </label>
+      <button class="btn btn-primary btn-lg" type="submit" id="get-pin-btn" style="width:100%">GENERATE PIN</button>
+      <p class="error-msg" id="get-pin-error" role="alert"></p>
+      <div style="text-align:center; margin-top:15px;">
+         <a href="#" id="back-to-login-link" style="color:#1a3a6b; font-size:14px; text-decoration:underline;">I already have a PIN</a>
+      </div>
+    </form>
+  </div>
+</section>
+
+<!-- PIN DISPLAY (SUCCESS) -->
+<section id="screen-pin-display" class="screen">
+  <div class="form-card" style="text-align: center;">
+    <h2 style="color: #1a3a6b;">PIN Generated!</h2>
+    <p style="font-size: 14px; color: #666; margin-bottom: 20px;">Copy this PIN. You will need it along with your phone number to vote.</p>
+    <div style="background: #f2b705; color: #1a3a6b; font-size: 32px; font-weight: bold; letter-spacing: 5px; padding: 15px; border-radius: 10px; margin-bottom: 20px;" id="display-pin">------</div>
+    <button class="btn btn-primary" id="copy-pin-btn" type="button" style="width:100%; margin-bottom: 10px;">COPY PIN</button>
+    <button class="btn btn-ghost" id="go-to-login-btn" type="button" style="width:100%;">PROCEED TO LOGIN</button>
+  </div>
+</section>
+
+<!-- LOGIN (PHONE + PIN) -->
 <section id="screen-login" class="screen">
   <div class="form-card">
-    <h2>Enter your registered phone number</h2>
+    <h2>Login to Vote</h2>
     <form id="login-form" autocomplete="off" novalidate>
       <label class="field">
         <span>Phone number</span>
         <div class="input-group">
           <span class="prefix">+234</span>
-          <input type="tel" name="phone" inputmode="numeric" pattern="[0-9]*"
-                 maxlength="11" required placeholder="8012345678">
+          <input type="tel" name="phone" inputmode="numeric" pattern="[0-9]*" maxlength="11" required placeholder="8012345678">
         </div>
       </label>
-      <button class="btn btn-primary btn-lg" type="submit" id="login-btn"
-              style="width:100%">CONTINUE</button>
+      <label class="field">
+        <span>6-Digit PIN</span>
+        <div class="input-group">
+          <input type="text" name="pin" inputmode="numeric" pattern="[0-9]*" maxlength="6" required placeholder="123456" style="padding-left: 15px;">
+        </div>
+      </label>
+      <button class="btn btn-primary btn-lg" type="submit" id="login-btn" style="width:100%">LOGIN</button>
       <p class="error-msg" id="login-error" role="alert"></p>
+      <div style="text-align:center; margin-top:15px;">
+         <a href="#" id="reset-pin-link" style="color:#1a3a6b; font-size:14px; text-decoration:underline;">Lost your PIN? Get a new one</a>
+      </div>
     </form>
   </div>
 </section>
@@ -65,9 +105,6 @@
   </div>
 </section>
 
-
-
-
 <!-- SUCCESS -->
 <section id="screen-success" class="screen">
   <div class="success">
@@ -76,13 +113,11 @@
     <p id="success-sub">Thank you.</p>
     <div style="margin-top:24px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
       <a class="btn btn-ghost" href="./results.html">VIEW RESULTS</a>
-      <a class="btn btn-primary" href="./index.html">BACK TO HOME</a>
+      <a class="btn btn-primary" href="./index2.html">BACK TO HOME</a>
     </div>
   </div>
 </section>
 
-
-    
 <!-- CONFIRM MODAL -->
 <div class="modal" id="confirm-modal" hidden>
   <div class="modal-card">
@@ -95,36 +130,29 @@
   </div>
 </div>
 
-<!--
-  Script order matters:
-  1. app.js defines the API URL + wires up all vote-screen handlers.
-     It must run BEFORE the small inline handler, and it must not
-     throw if any element is missing.
-  2. The inline script only handles the welcome → login transition,
-     wrapped in a DOMContentLoaded + null-check so it can never crash
-     the page.
-  3. debug.js is loaded last so it can report on the state of app.js.
--->
-<script src="./js/app.js?v=20"></script>
+<script src="./js/app.js?v=22"></script>
 <script>
   (function () {
-    function goToLogin() {
+    function goToScreen(id) {
       var screens = document.querySelectorAll('.screen');
       for (var i = 0; i < screens.length; i++) screens[i].classList.remove('active');
-      var login = document.getElementById('screen-login');
-      if (login) login.classList.add('active');
+      var el = document.getElementById(id);
+      if (el) el.classList.add('active');
     }
     document.addEventListener('DOMContentLoaded', function () {
-      var btn = document.getElementById('vote-now-btn');
-      if (btn) btn.addEventListener('click', goToLogin);
+      var voteBtn = document.getElementById('vote-now-btn');
+      if (voteBtn) voteBtn.addEventListener('click', function() { goToScreen('screen-get-pin'); });
+
+      var backToLogin = document.getElementById('back-to-login-link');
+      if (backToLogin) backToLogin.addEventListener('click', function(e) { e.preventDefault(); goToScreen('screen-login'); });
+
+      var resetPin = document.getElementById('reset-pin-link');
+      if (resetPin) resetPin.addEventListener('click', function(e) { e.preventDefault(); goToScreen('screen-get-pin'); });
+      
+      var goToLoginBtn = document.getElementById('go-to-login-btn');
+      if (goToLoginBtn) goToLoginBtn.addEventListener('click', function() { goToScreen('screen-login'); });
     });
   })();
-
-
-    
 </script>
-
-
-    
 </body>
 </html>
