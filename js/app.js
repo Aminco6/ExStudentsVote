@@ -5,18 +5,56 @@ const $  = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const show = id => $$('.screen').forEach(x => x.classList.toggle('active', x.id === id));
 
-// --- DEVICE FINGERPRINTING ---
-function getDeviceId() {
-  let devId = localStorage.getItem('exa_device_id');
-  if (!devId) {
-    devId = 'DEV-' + Math.random().toString(36).substring(2, 10) + '-' + Date.now();
-    localStorage.setItem('exa_device_id', devId);
+// --- ADVANCED DEVICE FINGERPRINTING ---
+async function getAdvancedDeviceId() {
+  // 1. Get IP Address
+  let ip = "unknown";
+  try {
+    const ipRes = await fetch('https://api.ipify.org?format=json');
+    const ipData = await ipRes.json();
+    ip = ipData.ip;
+  } catch (e) {}
+
+  // 2. Generate Canvas Fingerprint (Hardware signature)
+  let canvasHash = "";
+  try {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    ctx.textBaseline = "top";
+    ctx.font = "14px 'Arial'";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = "#f60";
+    ctx.fillRect(125, 1, 62, 20);
+    ctx.fillStyle = "#069";
+    ctx.fillText("Exco Election, 2026!", 2, 15);
+    ctx.fillStyle = "rgba(102, 204, 0, 0.7)";
+    ctx.fillText("Exco Election, 2026!", 4, 17);
+    canvasHash = canvas.toDataURL().split('').reduce((a, b) => { a = ((a << 5) - a) + b.charCodeAt(0); return a & a; }, 0).toString();
+  } catch (e) {
+    canvasHash = "no-canvas";
   }
-  return devId;
+
+  // 3. Combine with screen resolution and timezone
+  const screenInfo = `${screen.width}x${screen.height}x${screen.colorDepth}`;
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  
+  // 4. Combine everything
+  let rawId = `${ip}-${canvasHash}-${screenInfo}-${timezone}`;
+  
+  // 5. Save to cookie just in case
+  document.cookie = "exa_dev_id=" + btoa(rawId) + "; max-age=31536000; path=/";
+
+  return rawId;
 }
 
+let cachedDeviceId = null;
+
 async function api(action, payload = {}) {
-  payload.device_id = getDeviceId();
+  if (!cachedDeviceId) {
+    cachedDeviceId = await getAdvancedDeviceId();
+  }
+  payload.device_id = cachedDeviceId;
+  
   const res = await fetch(API_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -40,13 +78,13 @@ $('#get-pin-form').addEventListener('submit', async e => {
   try {
     const r = await api('requestPin', { phone });
     if (!r.success) { 
-       err.textContent = r.message || 'Server error: ' + r.error_code; 
+       err.textContent = r.message || 'Server error'; 
        return; 
     }
     $('#display-pin').textContent = r.pin;
     show('screen-pin-display');
   } catch (ex) {
-    err.textContent = 'Network or Server Error: ' + ex.message;
+    err.textContent = 'Network error: ' + ex.message;
   } finally {
     btn.disabled = false;
     btn.textContent = 'GENERATE PIN';
